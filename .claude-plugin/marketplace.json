@@ -1,0 +1,12 @@
+{
+  "name": "sincronizza-con-github",
+  "description": "Sincronizza un progetto con GitHub tra più account Claude e fa dividere un lavoro tra due account.",
+  "owner": { "name": "ItsMisus" },
+  "plugins": [
+    {
+      "name": "sincronizza-con-github",
+      "source": "./plugins/sincronizza-con-github",
+      "description": "Sincronizzazione automatica con GitHub tra più account Claude o computer."
+    }
+  ]
+}
