@@ -1,6 +1,6 @@
 ---
 name: sincronizza-con-github
-description: Sincronizza da solo un progetto con GitHub tra più account Claude o computer, e fa dividere un lavoro tra due account ("lavora con l'altro account"). Usala per attivare, controllare, riparare o spegnere la sincronizzazione.
+description: Sincronizza da solo un progetto con GitHub tra più account Claude o computer, e fa dividere un lavoro tra due account ("lavora con l'altro account"). Usala per attivare, controllare, riparare o spegnere la sincronizzazione. Also for English requests such as "sync this project with GitHub", "set up shared work", "work with the other account", "turn off the sync".
 ---
 
 # Sincronizzazione automatica con GitHub
@@ -10,7 +10,7 @@ Due funzioni. La seconda è facoltativa e richiede la prima.
 1. **Sincronizzazione:** prima di ogni richiesta Claude scarica le novità da GitHub, alla fine salva e carica tutto. GitHub è il punto d'incontro: chat e memoria non passano da un account all'altro.
 2. **Lavoro in due:** quando l'utente dice "lavora con l'altro account", l'altro account parte da solo nel cloud e fa la sua parte, anche se il suo computer è spento.
 
-Rispondi nella lingua dell'utente, con parole semplici. Fai tu tutto quello che puoi. All'utente chiedi solo ciò che richiede il suo accesso, un passo alla volta, con il link diretto e i testi già compilati. Nei testi qui sotto sostituisci sempre UTENTE, REPOSITORY, PREFISSO e `main` (se il ramo principale ha un altro nome): non consegnare mai segnaposto.
+Rispondi nella lingua dell'utente, con parole semplici. Scrivi in quella lingua anche il file delle regole e le istruzioni dell'attività programmata, senza cambiare nomi di rami e file (`aiuto-b/`, `docs/AIUTO.md`, `docs/STATO.md`) né le parole FATTO e BLOCCATO; nelle regole metti la frase d'avvio nella sua lingua, per esempio "work with the other account". Fai tu tutto quello che puoi. All'utente chiedi solo ciò che richiede il suo accesso, un passo alla volta, con il link diretto e i testi già compilati. Nei testi qui sotto sostituisci sempre UTENTE, REPOSITORY, PREFISSO e `main` (se il ramo principale ha un altro nome): non consegnare mai segnaposto.
 
 ## Cosa serve
 
@@ -54,7 +54,7 @@ Spiega in poche righe: da ora Claude salva e carica da solo sui rami `PREFISSO/�
    ```
 
    L'ultima riga deve essere `exit 0`. Se SKILL.md non è su disco, copia lo script esattamente. Se lo script esiste già ed è diverso, è una versione precedente: fanne una copia e avvisa.
-2. `git config autosync.prefix PREFISSO` e `git remote set-head origin -a`.
+2. `git config autosync.prefix PREFISSO` e `git remote set-head origin -a`. Se l'utente parla italiano, anche `git config autosync.lang it`: senza, gli avvisi sono in inglese.
 3. In `.claude/settings.local.json` aggiungi questi hook. Conserva tutto quello che c'è già e controlla che il JSON sia valido. Non usare `.claude/settings.json`: lo riceverebbero anche gli altri.
 
    ```json
@@ -77,7 +77,7 @@ Serve agli account che lavorano nel cloud, dove lo script non gira. Crea il ramo
 ```markdown
 # Sincronizzazione con GitHub
 
-Se nella richiesta compare un messaggio "Sincro:", o se `git config autosync.prefix` risponde, i caricamenti li fa lo script del computer. Altrimenti (cloud) falli tu, senza chiedere:
+Se nella richiesta compare un messaggio "Sincro:" o "Sync:", o se `git config autosync.prefix` risponde, i caricamenti li fa lo script del computer. Altrimenti (cloud) falli tu, senza chiedere:
 
 - Prima di lavorare scarica le novità e continua sul ramo in corso: il ramo `PREFISSO/*` più recente non ancora unito a main e modificato negli ultimi 3 giorni, esclusi quelli con `prova-` o `-conflitto-` nel nome. Se non c'è, o se il lavoro è diverso, crea da main `PREFISSO/nome-del-lavoro`. Il nome sceglilo tu.
 - Alla fine di ogni turno in cui hai cambiato file, fai il commit e carica il ramo. Se nel frattempo è cambiato, unisci prima le due versioni; se non sono compatibili, chiedi all'utente.
@@ -105,7 +105,7 @@ Non fare commit: il file lo carica lo script a fine turno, ed è la prima prova.
 Alla risposta dell'utente controlla le due direzioni:
 
 - **Caricamento:** il file delle regole era arrivato su GitHub senza un tuo commit.
-- **Scaricamento:** dopo l'unione il file c'è anche qui, nel ramo principale, ed è comparso un avviso "Sincro:".
+- **Scaricamento:** dopo l'unione il file c'è anche qui, nel ramo principale, ed è comparso un avviso "Sincro:" (o "Sync:").
 
 Solo ora di' che funziona. Se lo script non è partito, apri una chat nuova nella stessa cartella, accetta la richiesta di considerarla affidabile (nelle cartelle non affidabili Claude Code ignora gli hook) e riprova. Se ancora non va, eseguilo a mano con `pull` e leggi cosa stampa.
 
@@ -177,7 +177,7 @@ Le due versioni sono su GitHub: una nel ramo, l'altra nel ramo `…-conflitto-DA
 # Only branches under the prefix are uploaded: git config autosync.prefix (for example anna/).
 # Never uploads main, never forces, never drops work. Leaves out files that look like passwords or keys.
 # Always exits 0, so it cannot block Claude.
-# Output (Italian) is for Claude and the user. Works with the bash 3.2 of macOS.
+# Output (English or Italian) is for Claude and the user. Works with the bash 3.2 of macOS.
 mode=$1
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 top=$(git rev-parse --show-toplevel 2>/dev/null) && cd "$top" || exit 0
@@ -189,9 +189,14 @@ net() { git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 "$@"; }
 
 # pull: plain text reaches Claude at once. push: the hook may print only one JSON object, so messages are joined at the end.
 messages=""; lock=""
-say() { if [ "$mode" = push ]; then messages="$messages$1 "; else printf 'Sincro: %s\n' "$1"; fi; }
+# say ITALIAN ENGLISH: English, unless git config autosync.lang is "it".
+if [ "$(git config autosync.lang)" = it ]; then label=Sincro; else label=Sync; fi
+say() {
+  [ "$label" = Sincro ] && text=$1 || text=$2
+  if [ "$mode" = push ]; then messages="$messages$text "; else printf '%s: %s\n' "$label" "$text"; fi
+}
 finish() {
-  [ -z "$messages" ] || printf '{"systemMessage":"Sincro: %s"}\n' "$(printf '%s' "${messages% }" | tr -d '"\\' | tr '\n\t' '  ')"
+  [ -z "$messages" ] || printf '{"systemMessage":"%s: %s"}\n' "$label" "$(printf '%s' "${messages% }" | tr -d '"\\' | tr '\n\t' '  ')"
   [ -z "$lock" ] || rmdir "$lock" 2>/dev/null
 }
 trap finish EXIT
@@ -217,7 +222,8 @@ prefix=$(git config autosync.prefix); prefix=${prefix%/}
 main=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD); main=${main#origin/}
 [ -n "$main" ] || for main in master main; do git rev-parse -q --verify "refs/remotes/origin/$main" >/dev/null && break; done
 for busy in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply index.lock; do
-  [ -e "$gitdir/$busy" ] && { say "in pausa, un'altra operazione git e' in corso."; exit 0; }
+  [ -e "$gitdir/$busy" ] && { say "in pausa, un'altra operazione git e' in corso." \
+        "paused, another git operation is in progress."; exit 0; }
 done
 
 # One sync at a time; a lock older than 10 minutes was left by a crash.
@@ -229,11 +235,11 @@ if [ "$mode" = push ]; then
   # Changes or commits made on main that are nowhere on GitHub.
   if [ "$branch" = "$main" ] && [ -n "$(git status --porcelain)$(git rev-list --max-count=1 HEAD --not --remotes)" ]; then
     branch="$prefix/lavoro-$(date +%Y%m%d-%H%M%S)"
-    git switch -q -c "$branch" 2>/dev/null || { say "salvataggio non riuscito."; exit 0; }
+    git switch -q -c "$branch" 2>/dev/null || { say "salvataggio non riuscito." "saving failed."; exit 0; }
   fi
   case "$branch" in "$prefix"/*) ;; *) exit 0 ;; esac
   if [ -n "$(git status --porcelain)" ]; then
-    git add -A || { say "salvataggio non riuscito."; exit 0; }
+    git add -A || { say "salvataggio non riuscito." "saving failed."; exit 0; }
     # GitHub refuses files over 100 MB, and passwords or keys must not leave this computer.
     big=""; secret=""
     while IFS= read -r -d '' f; do
@@ -247,14 +253,17 @@ if [ "$mode" = push ]; then
       esac
       leave_out "$f"; secret="$secret $f"
     done < <(git diff --cached --name-only --diff-filter=A -z)
-    [ -z "$big" ] || say "file troppo grandi per GitHub, restano solo su questo computer:$big."
-    [ -z "$secret" ] || say "file che sembrano contenere password o chiavi, NON caricati:$secret."
+    [ -z "$big" ] || say "file troppo grandi per GitHub, restano solo su questo computer:$big." \
+        "files too big for GitHub, they stay only on this computer:$big."
+    [ -z "$secret" ] || say "file che sembrano contenere password o chiavi, NON caricati:$secret." \
+        "files that look like passwords or keys, NOT uploaded:$secret."
     git diff --cached --quiet || git commit -q -m "Auto-sync: work in progress" >/dev/null 2>&1 \
-      || { say "salvataggio non riuscito."; exit 0; }
+      || { say "salvataggio non riuscito." "saving failed."; exit 0; }
   fi
 fi
 
-net fetch -q --prune origin 2>/dev/null || { say "GitHub non raggiungibile, riprovo la prossima volta. Il lavoro resta su questo computer."; exit 0; }
+net fetch -q --prune origin 2>/dev/null || { say "GitHub non raggiungibile, riprovo la prossima volta. Il lavoro resta su questo computer." \
+        "GitHub can't be reached, I'll try again next time. The work stays on this computer."; exit 0; }
 remote="refs/remotes/origin/$branch"
 
 if [ "$mode" = pull ] && [ -z "$(git status --porcelain)" ]; then
@@ -279,8 +288,10 @@ if [ "$mode" = pull ] && [ -z "$(git status --porcelain)" ]; then
     [ -n "$target" ] || target=$main
     if [ "$target" != "$branch" ] && git switch -q "$target" 2>/dev/null; then
       branch=$target; remote="refs/remotes/origin/$branch"
-      if [ "$branch" = "$main" ]; then say "il lavoro precedente e' gia' unito, ora e' aperto $main."
-      else say "aperto il ramo $branch, il lavoro in corso (forse dall'altro account). Leggi docs/STATO.md, se c'e', e continua li'. Per un lavoro diverso crea un ramo $prefix/... da $main."; fi
+      if [ "$branch" = "$main" ]; then say "il lavoro precedente e' gia' unito, ora e' aperto $main." \
+        "the previous work is already merged, $main is now open."
+      else say "aperto il ramo $branch, il lavoro in corso (forse dall'altro account). Leggi docs/STATO.md, se c'e', e continua li'. Per un lavoro diverso crea un ramo $prefix/... da $main." \
+        "opened branch $branch, the work in progress (maybe from the other account). Read docs/STATO.md, if it exists, and continue there. For different work create a $prefix/... branch from $main."; fi
     fi
   fi
 fi
@@ -288,34 +299,41 @@ fi
 if git rev-parse -q --verify "$remote" >/dev/null && ! git merge-base --is-ancestor "$remote" HEAD; then
   if git merge-base --is-ancestor HEAD "$remote"; then
     if git merge -q --ff-only "$remote" >/dev/null 2>&1; then
-      [ "$mode" = pull ] && say "arrivate modifiche nuove da GitHub sul ramo $branch. Rileggi i file prima di cambiarli."
+      [ "$mode" = pull ] && say "arrivate modifiche nuove da GitHub sul ramo $branch. Rileggi i file prima di cambiarli." \
+        "new changes arrived from GitHub on branch $branch. Read the files again before changing them."
     else
-      say "ci sono modifiche nuove su GitHub agli stessi file aperti qui: verranno unite a fine lavoro."
+      say "ci sono modifiche nuove su GitHub agli stessi file aperti qui: verranno unite a fine lavoro." \
+        "GitHub has new changes to the same files changed here: they will be merged when the work ends."
     fi
   elif [ "$mode" = push ]; then
     if ! git merge -q -m "Auto-sync: merge $branch from GitHub" "$remote" >/dev/null 2>&1; then
       git merge --abort 2>/dev/null
       # Already saved in an earlier copy: do not make a new one at every turn.
       if [ -n "$(git for-each-ref --contains HEAD "refs/remotes/origin/$branch-conflitto-*")" ]; then
-        say "CONFLITTO ancora aperto sul ramo $branch. Le due versioni sono al sicuro su GitHub. Chiedi a Claude di unirle."; exit 0
+        say "CONFLITTO ancora aperto sul ramo $branch. Le due versioni sono al sicuro su GitHub. Chiedi a Claude di unirle." \
+        "CONFLICT still open on branch $branch. Both versions are safe on GitHub. Ask Claude to merge them."; exit 0
       fi
       copy="$branch-conflitto-$(date +%Y%m%d-%H%M%S)"
       if net push -q origin "HEAD:refs/heads/$copy" >/dev/null 2>&1; then
-        say "CONFLITTO sul ramo $branch. Nessuna versione e' persa: quella di questo computer e' su GitHub in $copy. Chiedi a Claude di unirle."
+        say "CONFLITTO sul ramo $branch. Nessuna versione e' persa: quella di questo computer e' su GitHub in $copy. Chiedi a Claude di unirle." \
+        "CONFLICT on branch $branch. Nothing is lost: this computer's version is on GitHub in $copy. Ask Claude to merge them."
       else
-        say "CONFLITTO sul ramo $branch. La versione di questo computer e' salva qui ma non su GitHub. Chiedi a Claude di unirle."
+        say "CONFLITTO sul ramo $branch. La versione di questo computer e' salva qui ma non su GitHub. Chiedi a Claude di unirle." \
+        "CONFLICT on branch $branch. This computer's version is saved here but not on GitHub. Ask Claude to merge them."
       fi
       exit 0
     fi
   else
-    say "il ramo $branch e' cambiato sia qui sia su GitHub. Prima di lavorare unisci origin/$branch, tenendo entrambe le modifiche; se non sono compatibili chiedi all'utente."
+    say "il ramo $branch e' cambiato sia qui sia su GitHub. Prima di lavorare unisci origin/$branch, tenendo entrambe le modifiche; se non sono compatibili chiedi all'utente." \
+        "branch $branch changed both here and on GitHub. Before working, merge origin/$branch and keep both sets of changes; if they are not compatible, ask the user."
   fi
 fi
 
 if [ "$mode" = push ]; then
   if [ "$(git rev-parse HEAD)" != "$(git rev-parse -q --verify "$remote")" ]; then
     net push -q origin "HEAD:refs/heads/$branch" >/dev/null 2>&1 \
-      && git config "branch.$branch.autosync" uploaded || say "caricamento non riuscito, riprovo la prossima volta. Il lavoro resta su questo computer."
+      && git config "branch.$branch.autosync" uploaded || say "caricamento non riuscito, riprovo la prossima volta. Il lavoro resta su questo computer." \
+        "upload failed, I'll try again next time. The work stays on this computer."
   fi
 fi
 exit 0

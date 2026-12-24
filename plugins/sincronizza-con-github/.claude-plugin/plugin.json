@@ -1,7 +1,7 @@
 {
   "name": "sincronizza-con-github",
-  "version": "1.0.1",
-  "description": "Sincronizzazione automatica con GitHub tra più account Claude o computer.",
+  "version": "1.1.0",
+  "description": "Keeps a project in sync with GitHub across Claude accounts or computers, and can split a job between two accounts.",
   "author": { "name": "ItsMisus" },
   "license": "MIT"
 }
