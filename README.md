@@ -48,3 +48,7 @@ Per un account che lavora nel cloud: [collega GitHub](https://claude.ai/connect-
 - Per spegnerla scrivi: "Spegni la sincronizzazione".
 
 Progetto indipendente, non fatto né approvato da Anthropic.
+
+## Licenza
+
+[MIT](LICENSE): puoi usarla, modificarla e condividerla liberamente, citando l'autore.

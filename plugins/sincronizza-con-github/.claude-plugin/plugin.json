@@ -1,6 +1,7 @@
 {
   "name": "sincronizza-con-github",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sincronizzazione automatica con GitHub tra più account Claude o computer.",
-  "author": { "name": "ItsMisus" }
+  "author": { "name": "ItsMisus" },
+  "license": "MIT"
 }
